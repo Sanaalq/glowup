@@ -1,0 +1,226 @@
+import { useSyncExternalStore } from 'react'
+
+const KEY = 'glowup:v1'
+
+// Ids are stored in user data: rename labels freely, never the ids.
+export const CATEGORIES = [
+  { id: 'gym', name: 'Exercise', emoji: '💪', color: 'yellow' },
+  { id: 'karir', name: 'Learn', emoji: '📚', color: 'lavender' },
+  { id: 'habits', name: 'Habits', emoji: '🌙', color: 'mint' },
+  { id: 'skincare', name: 'Skincare', emoji: '✨', color: 'gradient' },
+  { id: 'nutrition', name: 'Nutrition', emoji: '🥗', color: 'peach' },
+]
+
+const SEED = {
+  gym: ['45 min workout', 'Drink 2L water'],
+  karir: ['Study AWS 30 min', 'Read 10 pages'],
+  habits: ['Sleep before 11 pm', 'Walk 6,000 steps'],
+  skincare: ['Morning skincare', 'Night skincare'],
+  nutrition: ['Eat vegetables', 'Protein with every meal'],
+}
+
+const VERSION = 4
+// Old Indonesian seed titles -> English (exact match only; user-written titles stay as they are).
+const OLD_SEEDS = {
+  'Latihan 45 menit': '45 min workout', 'Minum air 2L': 'Drink 2L water',
+  'Belajar AWS 30 menit': 'Study AWS 30 min', 'Baca 10 halaman': 'Read 10 pages',
+  'Tidur sebelum jam 11': 'Sleep before 11 pm', 'Jalan 6000 langkah': 'Walk 6,000 steps',
+  'Skincare pagi': 'Morning skincare', 'Skincare malam': 'Night skincare', 'Makan sayur': 'Eat vegetables',
+}
+
+// v1 -> v2: name gate becomes `onboarded`, seed titles translated, 'Makan sayur' moves to nutrition. Ids kept so logs stay valid.
+// v2 -> v3: add money defaults
+// v3 -> v4: add goals, money.budgets
+export function migrate(s) {
+  if (s.v >= VERSION) return s
+  const { name, ...rest } = s
+  const tasks = (s.tasks || []).map((t) => OLD_SEEDS[t.title]
+    ? { ...t, title: OLD_SEEDS[t.title], ...(t.title === 'Makan sayur' && { cat: 'nutrition' }) }
+    : t)
+  const money = s.money || {
+    accounts: [
+      { id: uid(), name: 'Cash', start: 0 },
+      { id: uid(), name: 'BCA', start: 0 },
+      { id: uid(), name: 'BSI', start: 0 },
+      { id: uid(), name: 'ShopeePay', start: 0 },
+    ],
+    txns: [],
+    goals: [],
+    deposits: [],
+    wishlist: [],
+  }
+  if (!money.budgets) money.budgets = []
+  return { ...rest, v: VERSION, onboarded: !!(s.onboarded || name), tasks, logs: s.logs || {}, money, goals: s.goals || [] }
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10)
+
+export function initialState() {
+  const tasks = Object.entries(SEED).flatMap(([cat, titles]) => titles.map((title) => ({ id: uid(), cat, title })))
+  return {
+    v: VERSION,
+    onboarded: false,
+    tasks,
+    logs: {},
+    goals: [],
+    money: {
+      accounts: [
+        { id: uid(), name: 'Cash', start: 0 },
+        { id: uid(), name: 'BCA', start: 0 },
+        { id: uid(), name: 'BSI', start: 0 },
+        { id: uid(), name: 'ShopeePay', start: 0 },
+      ],
+      txns: [],
+      goals: [],
+      deposits: [],
+      wishlist: [],
+      budgets: [],
+    },
+  }
+}
+
+// Local-date key (not UTC) so "today" matches the user's clock.
+export function todayKey(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+export function shiftDays(d, n) {
+  const x = new Date(d)
+  x.setDate(x.getDate() + n)
+  return x
+}
+
+export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6] // 0=Sunday .. 6=Saturday, same as Date#getDay
+
+// Parse 'YYYY-MM-DD' as a LOCAL date (new Date(string) would be UTC).
+export const parseKey = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d) }
+
+// Tasks saved before schedules existed have no `days` -> every day.
+export const scheduledOn = (task, date) => !task.days || task.days.includes(date.getDay())
+
+// shortcut: past days are scored against the CURRENT task list, so deleting/adding tasks rewrites history; store per-day snapshots if that matters.
+export function dayStats(state, key, cat) {
+  const date = parseKey(key)
+  const tasks = state.tasks.filter((t) => (!cat || t.cat === cat) && scheduledOn(t, date))
+  const done = new Set(state.logs[key] || [])
+  const doneCount = tasks.filter((t) => done.has(t.id)).length
+  return { done: doneCount, total: tasks.length, pct: tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0 }
+}
+
+// Per-category checked/missed tasks for one day; categories with nothing scheduled are left out.
+export function daySummary(state, key) {
+  const date = parseKey(key)
+  const done = new Set(state.logs[key] || [])
+  const tasks = state.tasks.filter((t) => scheduledOn(t, date))
+  const byCat = CATEGORIES.map((c) => {
+    const mine = tasks.filter((t) => t.cat === c.id)
+    return { cat: c, done: mine.filter((t) => done.has(t.id)), missed: mine.filter((t) => !done.has(t.id)) }
+  }).filter((g) => g.done.length || g.missed.length)
+  const n = byCat.reduce((a, g) => a + g.done.length, 0)
+  return { done: n, total: tasks.length, pct: tasks.length ? Math.round((n / tasks.length) * 100) : 0, byCat }
+}
+
+// 'Mon, 30 Nov' (en-GB has no comma after the weekday, so join it ourselves).
+export const fmtDay = (d) =>
+  `${d.toLocaleDateString('en-GB', { weekday: 'short' })}, ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+
+const met = (state, key) => {
+  const s = dayStats(state, key)
+  return s.total > 0 && s.done / s.total >= 0.8
+}
+
+// Consecutive days >=80% ending today (if today met) or yesterday (today still in progress).
+export function currentStreak(state, now = new Date()) {
+  let d = met(state, todayKey(now)) ? now : shiftDays(now, -1)
+  let n = 0
+  while (met(state, todayKey(d))) { n++; d = shiftDays(d, -1) }
+  return n
+}
+
+export function bestStreak(state) {
+  const keys = Object.keys(state.logs).filter((k) => met(state, k)).sort()
+  let best = 0, run = 0, prev = null
+  for (const k of keys) {
+    const d = parseKey(k)
+    run = prev && todayKey(shiftDays(prev, 1)) === k ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}
+
+export function lastDays(n, now = new Date()) {
+  return Array.from({ length: n }, (_, i) => shiftDays(now, i - n + 1))
+}
+
+// ---- persistence + React binding ----
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return migrate(JSON.parse(raw))
+  } catch { /* corrupt or unavailable storage: start fresh */ }
+  return initialState()
+}
+
+let state = typeof localStorage === 'undefined' ? initialState() : load()
+const listeners = new Set()
+
+function set(next) {
+  state = next
+  // No localStorage in the test/SSR env: keep state in memory instead of blowing up.
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) { alert('Could not save data: ' + e.message) }
+  }
+  listeners.forEach((l) => l())
+}
+
+export const getState = () => state
+export function useStore() {
+  return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), getState)
+}
+
+export const finishOnboarding = () => set({ ...state, onboarded: true })
+
+export function addTask(cat, title, days = ALL_DAYS) {
+  title = title.trim()
+  if (!title || !CATEGORIES.some((c) => c.id === cat)) return
+  set({ ...state, tasks: [...state.tasks, { id: uid(), cat, title, days: days.length ? [...days].sort() : ALL_DAYS }] })
+}
+
+// Invalid fields (empty title, unknown cat, empty days) are ignored, the rest still applies.
+export function updateTask(id, { title, cat, days } = {}) {
+  const t = state.tasks.find((x) => x.id === id)
+  if (!t) return
+  const next = { ...t }
+  if (title?.trim()) next.title = title.trim()
+  if (CATEGORIES.some((c) => c.id === cat)) next.cat = cat
+  if (days?.length) next.days = [...days].sort()
+  set({ ...state, tasks: state.tasks.map((x) => (x.id === id ? next : x)) })
+}
+
+export function removeTask(id) {
+  const logs = Object.fromEntries(Object.entries(state.logs).map(([k, ids]) => [k, ids.filter((x) => x !== id)]))
+  set({ ...state, tasks: state.tasks.filter((t) => t.id !== id), logs })
+}
+
+// Drop one weekday; dropping the last one deletes the task (and its logs).
+export function removeTaskDay(id, day) {
+  const t = state.tasks.find((x) => x.id === id)
+  if (!t) return
+  const days = (t.days || ALL_DAYS).filter((d) => d !== day)
+  if (days.length) updateTask(id, { days })
+  else removeTask(id)
+}
+
+export function toggleTask(id, key = todayKey()) {
+  const ids = state.logs[key] || []
+  const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+  set({ ...state, logs: { ...state.logs, [key]: next } })
+}
+
+export function resetAll() {
+  set(initialState())
+}
+
+export const update = (fn) => set(fn(state))

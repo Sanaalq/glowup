@@ -1,0 +1,8 @@
+node_modules
+dist
+preview.log
+.env.local
+gmail-txns.json
+.gmail-sync-state.json
+tunnel.log
+.backup/
