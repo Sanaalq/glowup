@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react'
+import { configured, pullState, pushState, onAuthChange } from './cloud.js'
 
 const KEY = 'glowup:v1'
+const SYNC_KEY = 'glowup:syncedAt' // timestamp of the last state we pushed or adopted
 
 // Ids are stored in user data: rename labels freely, never the ids.
 export const CATEGORIES = [
@@ -166,6 +168,46 @@ function load() {
 let state = typeof localStorage === 'undefined' ? initialState() : load()
 const listeners = new Set()
 
+// ---- optional cloud sync (inert unless configured) ----
+export const getSyncedAt = () => {
+  try { return localStorage.getItem(SYNC_KEY) } catch { return null }
+}
+
+let pushTimer
+let adopting = false // true while remote state is being adopted: do not echo it back
+function schedulePush() {
+  if (!configured || adopting) return
+  clearTimeout(pushTimer)
+  // Coalesce rapid toggles: only the latest state goes up.
+  pushTimer = setTimeout(async () => {
+    try {
+      const at = await pushState(state)
+      if (!at) return
+      localStorage.setItem(SYNC_KEY, at)
+      listeners.forEach((l) => l()) // moves the "last synced" line in Settings
+    } catch { /* offline or rejected: local state stays the truth, the next change retries */ }
+  }, 1200)
+}
+
+// Adopt the cloud copy when it is newer than this device's last sync, and on a first
+// sign-in only into a device with no check-in history yet. Local data always wins otherwise.
+if (configured) {
+  onAuthChange(async (user) => {
+    if (!user) return
+    try {
+      const remote = await pullState()
+      const at = getSyncedAt()
+      const noHistory = Object.keys(state.logs || {}).length === 0
+      if (remote && (at ? remote.updatedAt > at : noHistory)) {
+        clearTimeout(pushTimer) // a queued push of the pre-adopt state would overwrite what we just adopted
+        adopting = true
+        try { set(migrate(remote.data)) } finally { adopting = false }
+        localStorage.setItem(SYNC_KEY, remote.updatedAt)
+      } else if (!remote || !at || remote.updatedAt < at) schedulePush() // this device is ahead: send it up
+    } catch { /* offline: keep the local copy */ }
+  })
+}
+
 function set(next) {
   state = next
   // No localStorage in the test/SSR env: keep state in memory instead of blowing up.
@@ -173,6 +215,7 @@ function set(next) {
     try { localStorage.setItem(KEY, JSON.stringify(state)) } catch (e) { alert('Could not save data: ' + e.message) }
   }
   listeners.forEach((l) => l())
+  schedulePush()
 }
 
 export const getState = () => state

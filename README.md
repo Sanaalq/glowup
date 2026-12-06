@@ -32,6 +32,16 @@ Everything stays in this browser:
 
 JSON export contains tasks + logs only (**photos are not exported**). Clearing browser data deletes everything.
 
+## Optional cloud sync
+
+Off by default: with no env vars the app is local-only and makes no network calls.
+
+1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql) in the SQL editor.
+2. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (add the same two vars in Vercel for deploys).
+3. Settings → Sync: enter your email, then the 6-digit code Supabase mails you.
+
+State goes to `public.state` (one jsonb row per user); photos mirror into the private `photos` bucket under `<uid>/<id>`. Local storage stays the source of truth, so the app boots and works offline as before.
+
 ## Deploy
 
 Auto-deploy ke Vercel dari branch `master`.
