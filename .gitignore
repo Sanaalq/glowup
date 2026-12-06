@@ -6,3 +6,6 @@ gmail-txns.json
 .gmail-sync-state.json
 tunnel.log
 .backup/
+
+.vercel
+.env*
