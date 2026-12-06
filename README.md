@@ -31,3 +31,7 @@ Everything stays in this browser:
 - IndexedDB database `glowup`, store `photos` — photos as Blobs. Old `Muka`/`Badan` tags are shown as Face/Body.
 
 JSON export contains tasks + logs only (**photos are not exported**). Clearing browser data deletes everything.
+
+## Deploy
+
+Auto-deploy ke Vercel dari branch `master`.
