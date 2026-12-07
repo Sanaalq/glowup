@@ -28,15 +28,24 @@ this part is done with clicks.
    - Create.
 
 2. Still in **Storage**, open the `photos` bucket → **Policies** → **New policy**
-   → **For full customization** (or "Create policy"), and paste:
+   → **For full customization** (or "Create policy").
 
-```sql
-create policy "own photos" on storage.objects
-  for all
-  to authenticated
-  using (bucket_id = 'photos' and auth.uid()::text = (storage.foldername(name))[1])
-  with check (bucket_id = 'photos' and auth.uid()::text = (storage.foldername(name))[1]);
+   Fill the form:
+   - Policy name: `own photos`
+   - Allowed operation: `ALL`
+   - Target roles: `authenticated`
+   - **Description: leave empty**
+   - **USING expression** and **WITH CHECK expression**: paste ONLY this one line
+     into each of the two code boxes (it is an expression, not a statement — no
+     `create policy`, no comment lines, no markdown):
+
 ```
+(bucket_id = 'photos' AND (storage.foldername(name))[1] = auth.uid()::text)
+```
+
+   Do not paste the README, and do not paste a full `create policy ...;` statement
+   into those boxes: both produce `syntax error`. The form already supplies
+   `CREATE POLICY` around whatever you type.
 
 That policy means: a signed-in user can only touch objects inside a folder named with
 their own user id, because the app uploads to `<user_id>/<photo_id>`.
