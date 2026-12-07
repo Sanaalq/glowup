@@ -15,16 +15,22 @@ alter table public.state enable row level security;
 drop policy if exists "own state" on public.state;
 create policy "own state" on public.state
   for all
+  to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
--- Progress photos: private bucket, one folder per user id.
-insert into storage.buckets (id, name, public)
-values ('photos', 'photos', false)
-on conflict (id) do nothing;
+-- RLS filters rows; GRANT decides whether the role may touch the table at all.
+-- Both are needed: without this, the API answers 42501 permission denied.
+-- Anonymous (signed-out) users get nothing — every read happens after login.
+grant usage on schema public to anon, authenticated;
+revoke all on public.state from anon;
+grant select, insert, update, delete on public.state to authenticated;
 
-drop policy if exists "own photos" on storage.objects;
-create policy "own photos" on storage.objects
-  for all
-  using (bucket_id = 'photos' and auth.uid()::text = (storage.foldername(name))[1])
-  with check (bucket_id = 'photos' and auth.uid()::text = (storage.foldername(name))[1]);
+-- Progress photos (bucket + policy) are NOT in this file on purpose: creating a
+-- policy on storage.objects needs ownership the SQL editor may not have, and one
+-- failing line rolls back the entire script — which is why the GRANTs above never
+-- applied. Do storage from the Dashboard instead (see README).
+
+-- Confirm: must return one row with can_write = true.
+select 'part 1 done' as result,
+       has_table_privilege('authenticated', 'public.state', 'select,insert,update') as can_write;
