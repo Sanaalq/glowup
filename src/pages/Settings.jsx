@@ -68,7 +68,7 @@ function SyncCard() {
   return (
     <section className="card-flat lavender stack">
       <h2>Sync</h2>
-      <p className="small">Sign in with your email to keep tasks and photos on all your devices. We send a 6-digit code, no password.</p>
+      <p className="small">Sign in with your email to keep tasks and photos on all your devices. We email you a code, no password.</p>
       <label className="field">
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
@@ -79,11 +79,12 @@ function SyncCard() {
       {sent && (
         <>
           <label className="field">
-            6-digit code
-            <input inputMode="numeric" maxLength={6} value={code} autoComplete="one-time-code"
+            Code from email
+            <input inputMode="numeric" maxLength={10} value={code} autoComplete="one-time-code"
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" aria-invalid={!!error} />
           </label>
-          <button className="pill" onClick={verify} disabled={busy || code.length !== 6}>Verify</button>
+          {/* Supabase projects can issue 6-10 digit codes (this one sends 8); the copy above still reads fine */}
+          <button className="pill" onClick={verify} disabled={busy || code.length < 6}>Verify</button>
         </>
       )}
 
