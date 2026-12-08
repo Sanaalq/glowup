@@ -12,3 +12,5 @@ scratch/
 .vercel
 .env*
 !.env.example
+
+supabase/.temp/
