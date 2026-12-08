@@ -52,16 +52,29 @@ their own user id, because the app uploads to `<user_id>/<photo_id>`.
 
 ## Verify from outside
 
+Anon has no privileges by design, so "permission denied" is the **correct** answer to an
+anon query — it does not mean the setup failed. Compare against a name that does not
+exist instead:
+
 ```bash
 U=https://hfebkemyvcqpmnjkjsls.supabase.co
 K=<publishable key>
+H=(-H "apikey: $K" -H "Authorization: Bearer $K")
 
-# must be [] (empty array = table reachable, RLS working, no rows for anon)
-curl -s "$U/rest/v1/state?select=user_id&limit=1" -H "apikey: $K" -H "Authorization: Bearer $K"
+# 401 / 42501 "permission denied for table state"  = table exists, RLS + grants correct
+curl -s -o /dev/null -w "%{http_code}\n" "$U/rest/v1/state?select=user_id&limit=1" "${H[@]}"
+# 404 / PGRST205 = contrast case, this one really is missing
+curl -s -o /dev/null -w "%{http_code}\n" "$U/rest/v1/zz_missing?select=*&limit=1" "${H[@]}"
 
-# must return the bucket JSON, not 404
-curl -s "$U/storage/v1/bucket/photos" -H "apikey: $K" -H "Authorization: Bearer $K"
+# bucket exists -> 403 "new row violates row-level security policy"
+# bucket missing -> 404 "Bucket not found"
+printf hi > p.txt
+curl -s -X POST "$U/storage/v1/object/photos/t.txt" "${H[@]}" \
+  -H "Content-Type: text/plain" --data-binary @p.txt; rm -f p.txt
 ```
+
+The only thing anon cannot prove is the signed-in path: that needs a real 6-digit code
+in the app (Settings → Sync). That is the actual end-to-end test.
 
 ## Key facts
 
