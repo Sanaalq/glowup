@@ -6,6 +6,8 @@ gmail-txns.json
 .gmail-sync-state.json
 tunnel.log
 .backup/
+# local probes and raw email dumps: this repo is public, mail dumps must never ship
+scratch/
 
 .vercel
 .env*

@@ -1,0 +1,112 @@
+# Finance email capture (Gmail → GlowUp)
+
+A Vercel cron function reads bank notification emails over IMAP, parses them, and merges
+new transactions into the user's existing `public.state` jsonb row. Nothing else is
+touched: same table, same jsonb shape the SPA writes.
+
+## Env vars to set in Vercel (Settings → Environment Variables, Production)
+
+| Name | What it is |
+|---|---|
+| `CRON_SECRET` | random string; the function rejects any request whose `Authorization` is not `Bearer <this>`. Vercel sends it automatically on cron invocations when the var exists |
+| `GMAIL_USER` | the Gmail address that receives the bank notifications |
+| `GMAIL_APP_PASSWORD` | the 16-char Google app password (spaces are stripped; never the account password) |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` (`VITE_SUPABASE_URL` is accepted as a fallback) |
+| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — server only, must never reach the browser bundle |
+
+Plus the existing `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`, which the SPA needs.
+
+## Schedule
+
+`vercel.json` registers `{"path": "/api/cron/gmail", "schedule": "0 18 * * *"}` — 18:00 UTC
+= 01:00 WIB, once a day.
+
+**Hobby plan allows at most one cron run per day.** A more frequent expression is rejected
+at deploy time, not silently downgraded. The job is written to be idempotent (dedupe by
+Message-ID), so a manual re-trigger or a second run costs nothing.
+
+## What it does, and what it refuses to do
+
+1. Connects to `imap.gmail.com:993`, reads the last 3 days of INBOX (read-only; it never
+   marks mail as read and never sends).
+2. Runs each message through the parser registry (`lib/finance/parsers/index.js`).
+3. **Writes a transaction only when the matching parser has `verified === true`.** Every
+   other match is returned under `skipped` with a reason (`unverified-parser`, `unparsed`,
+   `parse-error`, `duplicate`, `no-account`, `bad-amount`). A misread amount silently
+   corrupts the ledger, so guessing is not allowed.
+4. `mergeTransactions` (`lib/finance/merge.js`) skips a candidate whose
+   `src: 'imap:<Message-ID>'` is already on a transaction, dedupes inside the batch, maps
+   the bank to an account by case-insensitive name match, and skips rather than inventing
+   an account.
+5. Updates only that user's row: `PATCH /rest/v1/state?user_id=eq.<id>` with the merged
+   `data` and a fresh `updated_at`, which is what makes the SPA adopt it. It never
+   `upsert`s — the SPA owns row creation.
+
+`?dry=1` runs the whole pipeline and returns the candidates as JSON without writing.
+
+## Manual steps (the human does these)
+
+1. **Run `supabase/finance.sql`** in Supabase → SQL Editor. It creates
+   `public.finance_target` (one row, the owner's `user_id`). Then insert the owner row;
+   the SPA will do this itself later, or by hand:
+   ```sql
+   insert into public.finance_target (user_id) values ('<your-auth-user-uuid>');
+   ```
+   Find the uuid in Supabase → Authentication → Users.
+2. **Add the env vars above** in Vercel → Settings → Environment Variables → Production,
+   then redeploy so the cron picks them up.
+3. **Rotate the Gmail app password** (Google Account → Security → App passwords): delete
+   the one used during local testing, create a fresh one, and paste it into
+   `GMAIL_APP_PASSWORD` in Vercel. The old one has been in local files.
+
+## Facts still needed before each parser can be `verified: true`
+
+Read one real sample per bank and confirm the exact wording; only then change
+`verified` and implement `parse()`. A parser that guesses writes wrong money.
+
+- **BCA** (`lib/finance/parsers/bca.js`)
+  - the exact From address (current guess matches `*@bca.co.id`)
+  - the wording for debit vs credit ("Transaksi Debit" / "Transaksi Kredit")
+  - amount format: `Rp25.000` or `IDR 25,000.00`
+  - whether the body's transaction date matches the email `Date` header
+- **BSI** (`lib/finance/parsers/bsi.js`)
+  - the exact From address (current guess matches `*@bsi.co.id`)
+  - Indonesian debit vs credit wording ("Transaksi Debet"/"Pembayaran" vs credit)
+  - amount format, and whether the amount is split across lines
+  - date source: body vs email header
+- **ShopeePay** (`lib/finance/parsers/shopeepay.js`)
+  - the exact From address (may be `shopee.co.id`, not `shopeepay.co.id`)
+  - "payment" vs "top up / refund" wording, so direction is unambiguous
+  - amount format (`Rp25.000` vs `25.000`)
+  - date source: body vs email header
+- **generic** (`lib/finance/parsers/generic.js`) — never verify this. An `Rp` match is not
+  a transaction; it exists only so unresolvable money emails show up in `skipped`.
+
+## Local dry run
+
+```bash
+npm run mail:scan     # read-only census of bank-ish emails
+npm run mail:ping     # full pipeline, no writes, prints parsed candidates as JSON
+```
+
+Both read `.env.local` and never print its values.
+
+## The fixture parser is off in production
+
+`lib/finance/parsers/fixture.js` is `verified: true` but returns `null` unless
+`FINANCE_ALLOW_FIXTURE=1` is set. This repo is public, so the fixture trigger
+(`fixture@glowup.test` + a JSON body) is world-readable — without that env guard anyone
+could inject fake transactions into the ledger. Never set that variable in Vercel; it is
+for local end-to-end tests only.
+
+## Known limits
+
+- **Last-write-wins on the state row.** The cron PATCHes the whole jsonb. A change the
+  user makes in the same second can be overwritten. At one run a day this is a tiny
+  window; fix it by merging server-side inside Postgres if it ever bites.
+- **Message-ID is the only dedupe key.** An email re-sent with a new Message-ID (some
+  banks do this on forward) would be recorded twice.
+- **3-day window.** If Gmail is unreachable for longer than the window, those
+  transactions are missed; widen `days` in `lib/finance/pipeline.js` if that happens.
+- Gmail app passwords die if the account enables 2FA reset or the password is revoked;
+  the function then 500s with a login error and writes nothing.
