@@ -11,7 +11,8 @@ let sb = null
 
 function client() {
   if (!configured) return null
-  // detectSessionInUrl off: a magic-link hash would fight HashRouter. We use 6-digit codes.
+  // detectSessionInUrl off: HashRouter reads the magic-link hash as a route, so adoptLinkSession()
+  // below takes the tokens out of the hash itself.
   if (!sb) sb = createClient(URL, ANON, { auth: { detectSessionInUrl: false } })
   return sb
 }
@@ -23,13 +24,24 @@ export async function getUser() {
 
 export async function sendCode(email) {
   if (!configured) return {}
-  return client().auth.signInWithOtp({ email })
+  return client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } })
 }
 
-export async function verifyCode(email, token) {
-  if (!configured) return {}
-  return client().auth.verifyOtp({ email, token, type: 'email' })
+// Supabase emails a magic link, and its redirect lands back here as
+// #access_token=…&refresh_token=… . HashRouter would read that as a route, so take the
+// tokens out of the hash ourselves, store the session, and strip them from the URL.
+function adoptLinkSession() {
+  if (!configured || typeof window === 'undefined') return
+  const hash = window.location.hash.slice(1)
+  if (!hash.includes('access_token=')) return
+  const p = new URLSearchParams(hash)
+  const access_token = p.get('access_token')
+  const refresh_token = p.get('refresh_token')
+  if (!access_token || !refresh_token) return
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  client().auth.setSession({ access_token, refresh_token }).catch(() => {})
 }
+adoptLinkSession()
 
 export async function signOut() {
   if (!configured) return

@@ -12,9 +12,30 @@ touched: same table, same jsonb shape the SPA writes.
 | `GMAIL_USER` | the Gmail address that receives the bank notifications |
 | `GMAIL_APP_PASSWORD` | the 16-char Google app password (spaces are stripped; never the account password) |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` (`VITE_SUPABASE_URL` is accepted as a fallback) |
-| `SUPABASE_SERVICE_ROLE_KEY` | service_role key — server only, must never reach the browser bundle |
+| `SUPABASE_REFRESH_TOKEN` | owner's session refresh token — the fallback when the service key is unavailable (see below) |
+| `SUPABASE_SERVICE_ROLE_KEY` | *optional.* service_role key — server only, must never reach the browser bundle. Used when present; otherwise the cron falls back to the refresh token |
 
 Plus the existing `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`, which the SPA needs.
+
+### Why a refresh token instead of the service key
+
+The service_role key is only visible in the Supabase dashboard (Settings → API), so it is
+sometimes out of reach. A signed-in user's `refresh_token` is enough: it mints a short-lived
+access token for that user, and the `own state` RLS policy then lets the cron read and update
+exactly that one row — no broader access than the app itself has.
+
+Supabase does **not** rotate refresh tokens on use (verified: the same token was exchanged
+twice successfully), so one token keeps working until it is revoked. It is revoked by a
+password change, "sign out all devices", or a manual delete of the session.
+
+Get it once from the browser console while signed in to the app:
+
+```js
+JSON.parse(localStorage.getItem('sb-<project-ref>-auth-token')).refresh_token
+```
+
+Then set it in Vercel as `SUPABASE_REFRESH_TOKEN`. If it ever dies, the cron logs
+`refresh token rejected (400)`, and the fix is to grab a fresh one the same way.
 
 ## Schedule
 

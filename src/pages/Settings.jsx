@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { resetAll, getState, todayKey, useStore, getSyncedAt } from '../store.js'
 import { clearPhotos } from '../photos.js'
 import { getTheme, setTheme } from '../theme.js'
-import { configured, getUser, sendCode, verifyCode, signOut, onAuthChange } from '../cloud.js'
+import { configured, getUser, sendCode, signOut, onAuthChange } from '../cloud.js'
 import { Link } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 
@@ -20,7 +20,6 @@ function SyncCard() {
   useStore() // re-render when a push lands and the marker moves
   const [user, setUser] = useState(null)
   const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -43,12 +42,6 @@ function SyncCard() {
     setSent(true)
   })
 
-  const verify = () => run(async () => {
-    const { error: err } = await verifyCode(email.trim(), code.trim())
-    if (err) throw err
-    setCode('')
-  })
-
   if (!configured) return (
     <section className="card-flat plain stack">
       <h2>Sync</h2>
@@ -68,28 +61,18 @@ function SyncCard() {
   return (
     <section className="card-flat lavender stack">
       <h2>Sync</h2>
-      <p className="small">Sign in with your email to keep tasks and photos on all your devices. We email you a code, no password.</p>
+      <p className="small">Sign in with your email to keep tasks and photos on all your devices. We email you a sign-in link, no password.</p>
       <label className="field">
         Email
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
           autoComplete="email" aria-invalid={!!error && !sent} />
       </label>
-      <button className="pill" onClick={request} disabled={busy || !email.trim()}>Send code</button>
-
-      {sent && (
-        <>
-          <label className="field">
-            Code from email
-            <input inputMode="numeric" maxLength={10} value={code} autoComplete="one-time-code"
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" aria-invalid={!!error} />
-          </label>
-          {/* Supabase projects can issue 6-10 digit codes (this one sends 8); the copy above still reads fine */}
-          <button className="pill" onClick={verify} disabled={busy || code.length < 6}>Verify</button>
-        </>
-      )}
+      <button className="pill" onClick={request} disabled={busy || !email.trim()}>Send link</button>
 
       {error && <p role="alert" className="error small">{error}</p>}
-      {sent && !error && <p className="small muted">Code sent. It expires in about an hour.</p>}
+      {sent && !error && (
+        <p className="small muted">Link sent. Open it on this device and you are signed in. It expires in about an hour.</p>
+      )}
     </section>
   )
 }
