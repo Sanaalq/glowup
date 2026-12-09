@@ -42,19 +42,17 @@ Message-ID), so a manual re-trigger or a second run costs nothing.
    `data` and a fresh `updated_at`, which is what makes the SPA adopt it. It never
    `upsert`s — the SPA owns row creation.
 
+The target user is the only row in `public.state` — there is one user, so no lookup table
+and no uuid to configure. With more than one user, scope the read by `FINANCE_USER_ID`.
+
 `?dry=1` runs the whole pipeline and returns the candidates as JSON without writing.
 
 ## Manual steps (the human does these)
 
-1. **Run `supabase/finance.sql`** in Supabase → SQL Editor. It creates
-   `public.finance_target` (one row, the owner's `user_id`). Then insert the owner row;
-   the SPA will do this itself later, or by hand:
-   ```sql
-   insert into public.finance_target (user_id) values ('<your-auth-user-uuid>');
-   ```
-   Find the uuid in Supabase → Authentication → Users.
-2. **Add the env vars above** in Vercel → Settings → Environment Variables → Production,
+1. **Add the env vars above** in Vercel → Settings → Environment Variables → Production,
    then redeploy so the cron picks them up.
+2. **Open the app once while signed in**, so a `public.state` row exists for the cron to
+   merge into. No SQL to run.
 3. **Rotate the Gmail app password** (Google Account → Security → App passwords): delete
    the one used during local testing, create a fresh one, and paste it into
    `GMAIL_APP_PASSWORD` in Vercel. The old one has been in local files.
