@@ -81,6 +81,13 @@ and no uuid to configure. With more than one user, scope the read by `FINANCE_US
 The live cron reads the last 3 days of that inbox. A transaction is written once: a second
 run reports it as `duplicate` on its `imap:<Message-ID>` `src`.
 
+## The app can sync on demand
+
+`POST /api/finance/sync` (button: **Sync from email** on the Money page) runs the same
+pipeline as the cron, authorised by the signed-in user's Supabase access token instead of
+`CRON_SECRET`. It reads the last **7 days** by default (`?days=1..30` to override) so a week
+away from the app is still covered, and returns `{added, written, parsed}`.
+
 ## BCA is verified (built from 57 real emails)
 
 `lib/finance/parsers/bca.js` is `verified: true` and was written from real

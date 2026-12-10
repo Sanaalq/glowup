@@ -13,7 +13,9 @@ export default async function handler(req, res) {
   try {
     // The token is trusted only if RLS lets it see a state row — no row, no sync.
     if (!(await readState(env))) return res.status(401).json({ ok: false, error: 'signed-in user has no state row' })
-    const out = await run({ env })
+    // The button covers a week of not opening the app; the daily cron stays at 3 days.
+    const days = Math.min(30, Math.max(1, Number(req.query?.days) || 7))
+    const out = await run({ env, days })
     return res.status(out.ok ? 200 : 500).json({
       ok: out.ok, error: out.error, added: out.added, written: out.written, parsed: out.parsed,
     })
