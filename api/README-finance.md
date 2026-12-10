@@ -74,9 +74,12 @@ and no uuid to configure. With more than one user, scope the read by `FINANCE_US
    then redeploy so the cron picks them up.
 2. **Open the app once while signed in**, so a `public.state` row exists for the cron to
    merge into. No SQL to run.
-3. **Rotate the Gmail app password** (Google Account → Security → App passwords): delete
-   the one used during local testing, create a fresh one, and paste it into
-   `GMAIL_APP_PASSWORD` in Vercel. The old one has been in local files.
+3. **Two Gmail accounts, two jobs.** The finance inbox is `anasaqila333@gmail.com` (that is
+   where BCA sends its journals) and that is what `GMAIL_USER` must hold — the Supabase
+   auth/SMTP sender is a different account and is unrelated to the cron.
+
+The live cron reads the last 3 days of that inbox. A transaction is written once: a second
+run reports it as `duplicate` on its `imap:<Message-ID>` `src`.
 
 ## BCA is verified (built from 57 real emails)
 
