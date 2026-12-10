@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { configured, pullState, pushState, onAuthChange } from './cloud.js'
+import { configured, pullState, pushState, onAuthChange, getAccessToken } from './cloud.js'
 
 const KEY = 'glowup:v1'
 const SYNC_KEY = 'glowup:syncedAt' // timestamp of the last state we pushed or adopted
@@ -187,6 +187,31 @@ function schedulePush() {
       listeners.forEach((l) => l()) // moves the "last synced" line in Settings
     } catch { /* offline or rejected: local state stays the truth, the next change retries */ }
   }, 1200)
+}
+
+// Adopt the server copy unconditionally — used by "Sync from email", where the server has
+// just merged new transactions and waiting for the next page load is the whole complaint.
+// shortcut: an edit still inside the 1200ms push debounce is dropped, so sync after typing
+// waits a beat.
+async function adoptRemote() {
+  const remote = await pullState()
+  if (!remote) return
+  clearTimeout(pushTimer)
+  adopting = true
+  try { set(migrate(remote.data)) } finally { adopting = false }
+  localStorage.setItem(SYNC_KEY, remote.updatedAt)
+}
+
+// "Sync from email": ask the function to pull bank mail into the row, then adopt it.
+// Returns how many transactions the server added.
+export async function syncTransactions() {
+  const token = await getAccessToken()
+  if (!token) throw new Error('Sign in first')
+  const res = await fetch('/api/finance/sync', { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
+  const out = await res.json().catch(() => ({}))
+  if (!res.ok || !out.ok) throw new Error(out.error || `mail sync failed (${res.status})`)
+  if (out.written) await adoptRemote()
+  return out.added?.length || 0
 }
 
 // Adopt the cloud copy when it is newer than this device's last sync, and on a first

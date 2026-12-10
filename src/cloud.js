@@ -27,6 +27,12 @@ export async function sendCode(email) {
   return client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } })
 }
 
+// The session's short-lived token, used as the bearer for /api/finance/sync.
+export async function getAccessToken() {
+  if (!configured) return null
+  try { return (await client().auth.getSession()).data.session?.access_token || null } catch { return null }
+}
+
 // Supabase emails a magic link, and its redirect lands back here as
 // #access_token=…&refresh_token=… . HashRouter would read that as a route, so take the
 // tokens out of the hash ourselves, store the session, and strip them from the URL.

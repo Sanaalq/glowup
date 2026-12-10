@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useStore, update, todayKey } from '../store.js'
+import { useStore, update, todayKey, syncTransactions } from '../store.js'
+import { configured as cloudOn } from '../cloud.js'
 import { parseAmount, fmtRp, balance, monthTotal, monthByCategory, monthKey, prevMonth, monthReport, budgetStatus } from '../money.js'
 import Icon from '../Icon.jsx'
 
@@ -15,6 +16,8 @@ export default function Money() {
   const [filter, setFilter] = useState(null)
   const [budgetForm, setBudgetForm] = useState(null)
   const [reportMonth, setReportMonth] = useState(monthKey(new Date()))
+  const [syncing, setSyncing] = useState(false)
+  const [syncMsg, setSyncMsg] = useState('')
 
   const total = accounts.reduce((s, a) => s + balance(a, state), 0)
   const yyyymm = todayKey().slice(0, 7)
@@ -22,6 +25,19 @@ export default function Money() {
   const spent = monthTotal(state, 'spending', yyyymm)
   const byCat = monthByCategory(state, yyyymm)
   const max = Math.max(1, ...Object.values(byCat))
+
+  const syncNow = async () => {
+    setSyncing(true)
+    setSyncMsg('')
+    try {
+      const n = await syncTransactions()
+      setSyncMsg(n ? `Added ${n} transaction${n > 1 ? 's' : ''} from email` : 'No new transactions in this inbox')
+    } catch (e) {
+      setSyncMsg(e.message)
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   const save = (e) => {
     e.preventDefault()
@@ -103,6 +119,13 @@ export default function Money() {
       {accounts.length > 0 && (
         <button className="pill wide add-main" onClick={() => setForm({ type: 'spending', accountId: accounts[0].id, category: SPENDING_CATS[0], note: '', date: todayKey(), amount: '' })}>+ Add transaction</button>
       )}
+
+      {cloudOn && (
+        <button className="pill ghost wide" disabled={syncing} onClick={syncNow}>
+          {syncing ? 'Checking mail…' : 'Sync from email'}
+        </button>
+      )}
+      {syncMsg && <p className="small muted">{syncMsg}</p>}
 
       <section className="card-flat yellow">
         <h2>This month</h2>
