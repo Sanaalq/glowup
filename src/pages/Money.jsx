@@ -169,7 +169,7 @@ export default function Money() {
                   <div className="list-main">
                     <div className="list-top">
                       <span className="amt">{t.type === 'income' ? '+ ' : '- '}{fmtRp(t.amount)}</span>
-                      <span className="small muted">{t.type === 'transfer' ? `${acc?.name} → ${toAcc?.name}` : acc?.name}</span>
+                      <span className="small muted">{t.type === 'transfer' && toAcc ? `${acc?.name} → ${toAcc.name}` : acc?.name}</span>
                     </div>
                     {t.category && <span className="small">{t.category}</span>}
                     {t.note && <span className="small muted">{t.note}</span>}
