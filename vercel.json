@@ -5,7 +5,8 @@
   "installCommand": "npm ci",
   "framework": "vite",
   "functions": {
-    "api/cron/gmail.js": { "maxDuration": 60 }
+    "api/cron/gmail.js": { "maxDuration": 60 },
+    "api/finance/sync.js": { "maxDuration": 60 }
   },
   "crons": [
     { "path": "/api/cron/gmail", "schedule": "0 18 * * *" }
