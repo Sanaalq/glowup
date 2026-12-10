@@ -78,16 +78,30 @@ and no uuid to configure. With more than one user, scope the read by `FINANCE_US
    the one used during local testing, create a fresh one, and paste it into
    `GMAIL_APP_PASSWORD` in Vercel. The old one has been in local files.
 
-## Facts still needed before each parser can be `verified: true`
+## BCA is verified (built from 57 real emails)
+
+`lib/finance/parsers/bca.js` is `verified: true` and was written from real
+"Internet Transaction Journal" mail (`bca@bca.co.id`), not from guesses:
+
+| Fact | Real value |
+|---|---|
+| From | `bca@bca.co.id` (any `*@bca.co.id`) |
+| Subject | `Internet Transaction Journal` (other BCA mail is ignored) |
+| Gate | `Status : Successful` — `Failed` is dropped, no money moved |
+| Date | `Transaction Date : 29 Nov 2026 20:36:31`, **WIB**, so 7h is subtracted to get the real instant |
+| Amount | `Total Payment` (amount + admin fee = what actually left the account), else `(No )Transfer Amount`, else `Amount` |
+| Payee | `Payment to` (QRIS) / `Beneficiary Name` (transfer) / `Name` (e-wallet) |
+| Direction | every journal observed is a debit; credits are not guessed, they stay unparsed |
+
+Verified layouts: QRIS Payment, Transfer to BCA Account, e-Wallet top-up (GoPay/DANA).
+Category is keyword-mapped from the payee and falls back to `Other` — a wrong category is
+one tap to fix, a wrong amount is not.
+
+## Facts still needed before the other parsers can be `verified: true`
 
 Read one real sample per bank and confirm the exact wording; only then change
 `verified` and implement `parse()`. A parser that guesses writes wrong money.
 
-- **BCA** (`lib/finance/parsers/bca.js`)
-  - the exact From address (current guess matches `*@bca.co.id`)
-  - the wording for debit vs credit ("Transaksi Debit" / "Transaksi Kredit")
-  - amount format: `Rp25.000` or `IDR 25,000.00`
-  - whether the body's transaction date matches the email `Date` header
 - **BSI** (`lib/finance/parsers/bsi.js`)
   - the exact From address (current guess matches `*@bsi.co.id`)
   - Indonesian debit vs credit wording ("Transaksi Debet"/"Pembayaran" vs credit)
