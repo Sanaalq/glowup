@@ -4,8 +4,6 @@ import { createClient } from '@supabase/supabase-js'
 
 const URL = import.meta.env.VITE_SUPABASE_URL
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY
-// Single-account build: the only user, typed once into .env instead of an email field.
-const EMAIL = import.meta.env.VITE_APP_EMAIL
 export const configured = !!(URL && ANON)
 
 const BUCKET = 'photos'
@@ -24,9 +22,9 @@ export async function getUser() {
   try { return (await client().auth.getSession()).data.session?.user || null } catch { return null }
 }
 
-export async function signIn(password) {
+export async function signIn(email, password) {
   if (!configured) return {}
-  return client().auth.signInWithPassword({ email: EMAIL, password })
+  return client().auth.signInWithPassword({ email, password })
 }
 
 export async function setPassword(password) {
@@ -34,10 +32,20 @@ export async function setPassword(password) {
   return client().auth.updateUser({ password })
 }
 
-// Recovery path only: a session-less browser can still be let in by mail.
-export async function sendCode() {
+// Recovery path only: a session-less browser can still be let in by mail. The project's
+// template sends a numeric code rather than a link, so both shapes are accepted.
+export async function verifyCode(email, token) {
   if (!configured) return {}
-  return client().auth.signInWithOtp({ email: EMAIL, options: { emailRedirectTo: location.origin } })
+  const as = (type) => client().auth.verifyOtp({ email, token, type })
+  const first = await as('email')
+  if (!first.error) return first
+  const second = await as('magiclink') // a failed verify does not consume the token
+  return second.error ? first : second
+}
+
+export async function sendCode(email) {
+  if (!configured) return {}
+  return client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } })
 }
 
 // The session's short-lived token, used as the bearer for /api/finance/sync.
