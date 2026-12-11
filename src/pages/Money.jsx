@@ -45,8 +45,8 @@ export default function Money() {
     if (!a || a <= 0) return alert('Amount must be greater than 0')
     const txn = { id: uid(), type: form.type, amount: a, accountId: form.accountId, category: form.category, note: form.note, date: form.date }
     if (form.type === 'transfer') {
-      if (form.toAccountId === form.accountId) return alert('From and To accounts must differ')
-      txn.toAccountId = form.toAccountId
+      if (form.toAccountId && form.toAccountId === form.accountId) return alert('From and To accounts must differ')
+      if (form.toAccountId) txn.toAccountId = form.toAccountId
       delete txn.category
     }
     if (form.id) {
@@ -195,7 +195,7 @@ export default function Money() {
                 <legend>Type</legend>
                 {['income', 'spending', 'transfer'].map(t => (
                   <label key={t} className={'chip' + (form.type === t ? ' on' : '')}>
-                    <input type="radio" checked={form.type === t} onChange={() => setForm({ ...form, type: t, category: t === 'spending' ? SPENDING_CATS[0] : t === 'income' ? INCOME_CATS[0] : '' })} />
+                    <input type="radio" checked={form.type === t} onChange={() => setForm({ ...form, type: t, category: t === 'spending' ? SPENDING_CATS[0] : t === 'income' ? INCOME_CATS[0] : '', toAccountId: t === 'transfer' ? accounts.find(a => a.id !== form.accountId)?.id : undefined })} />
                     {t === 'income' ? 'Income' : t === 'spending' ? 'Spending' : 'Transfer'}
                   </label>
                 ))}
@@ -213,7 +213,8 @@ export default function Money() {
               {form.type === 'transfer' && (
                 <label className="field">
                   To account
-                  <select value={form.toAccountId || accounts[0]?.id} onChange={e => setForm({ ...form, toAccountId: e.target.value })} className="sel">
+                  <select value={form.toAccountId || ''} onChange={e => setForm({ ...form, toAccountId: e.target.value })} className="sel">
+                    {!form.toAccountId && <option value="">Not tracked in the app</option>}
                     {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
                 </label>
