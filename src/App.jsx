@@ -1,5 +1,8 @@
+import { useState, useEffect } from 'react'
 import { Routes, Route, NavLink, Navigate } from 'react-router-dom'
 import { useStore } from './store.js'
+import { configured, getUser, onAuthChange } from './cloud.js'
+import Login from './Login.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import Home from './pages/Home.jsx'
 import Category from './pages/Category.jsx'
@@ -15,6 +18,14 @@ import Icon from './Icon.jsx'
 
 export default function App() {
   const { onboarded } = useStore()
+  const [user, setUser] = useState(configured ? undefined : null)
+  useEffect(() => {
+    if (!configured) return
+    getUser().then(setUser)
+    return onAuthChange(setUser)
+  }, [])
+  if (user === undefined) return null // reading the stored session, do not flash the login
+  if (!user) return <div className="app"><Login /></div>
   if (!onboarded) return <div className="app"><Onboarding /></div>
 
   return (

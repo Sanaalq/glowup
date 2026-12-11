@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { resetAll, getState, todayKey, useStore, getSyncedAt } from '../store.js'
 import { clearPhotos } from '../photos.js'
 import { getTheme, setTheme } from '../theme.js'
-import { configured, getUser, sendCode, signOut, onAuthChange } from '../cloud.js'
+import { configured, getUser, setPassword, signOut, onAuthChange } from '../cloud.js'
 import { Link } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 
@@ -19,8 +19,7 @@ const fmtSync = (iso) => iso
 function SyncCard() {
   useStore() // re-render when a push lands and the marker moves
   const [user, setUser] = useState(null)
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
+  const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -36,10 +35,10 @@ function SyncCard() {
     setBusy(false)
   }
 
-  const request = () => run(async () => {
-    const { error: err } = await sendCode(email.trim())
+  const save = () => run(async () => {
+    const { error: err } = await setPassword(pw)
     if (err) throw err
-    setSent(true)
+    setPw('')
   })
 
   if (!configured) return (
@@ -49,30 +48,26 @@ function SyncCard() {
     </section>
   )
 
-  if (user) return (
-    <section className="card-flat lavender stack">
+  if (!user) return (
+    <section className="card-flat plain stack">
       <h2>Sync</h2>
-      <p className="small">Signed in as <b>{user.email}</b>.</p>
-      <p className="small muted">{getSyncedAt() ? `Last synced ${fmtSync(getSyncedAt())}.` : 'Waiting for the first sync.'}</p>
-      <button className="pill ghost" onClick={() => run(signOut)} disabled={busy}>Sign out</button>
+      <p className="small muted">Signed out. Reload the page to sign in again.</p>
     </section>
   )
 
   return (
     <section className="card-flat lavender stack">
       <h2>Sync</h2>
-      <p className="small">Sign in with your email to keep tasks and photos on all your devices. We email you a sign-in link, no password.</p>
+      <p className="small">Signed in as <b>{user.email}</b>.</p>
+      <p className="small muted">{getSyncedAt() ? `Last synced ${fmtSync(getSyncedAt())}.` : 'Waiting for the first sync.'}</p>
       <label className="field">
-        Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com"
-          autoComplete="email" aria-invalid={!!error && !sent} />
+        New password
+        <input type="password" value={pw} onChange={(e) => setPw(e.target.value)}
+          autoComplete="new-password" placeholder="at least 8 characters" />
       </label>
-      <button className="pill" onClick={request} disabled={busy || !email.trim()}>Send link</button>
-
+      <button className="pill" onClick={save} disabled={busy || pw.length < 8}>Save password</button>
+      <button className="pill ghost" onClick={() => run(signOut)} disabled={busy}>Sign out</button>
       {error && <p role="alert" className="error small">{error}</p>}
-      {sent && !error && (
-        <p className="small muted">Link sent. Open it on this device and you are signed in. It expires in about an hour.</p>
-      )}
     </section>
   )
 }

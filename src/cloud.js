@@ -4,6 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 
 const URL = import.meta.env.VITE_SUPABASE_URL
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Single-account build: the only user, typed once into .env instead of an email field.
+const EMAIL = import.meta.env.VITE_APP_EMAIL
 export const configured = !!(URL && ANON)
 
 const BUCKET = 'photos'
@@ -22,9 +24,20 @@ export async function getUser() {
   try { return (await client().auth.getSession()).data.session?.user || null } catch { return null }
 }
 
-export async function sendCode(email) {
+export async function signIn(password) {
   if (!configured) return {}
-  return client().auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } })
+  return client().auth.signInWithPassword({ email: EMAIL, password })
+}
+
+export async function setPassword(password) {
+  if (!configured) return {}
+  return client().auth.updateUser({ password })
+}
+
+// Recovery path only: a session-less browser can still be let in by mail.
+export async function sendCode() {
+  if (!configured) return {}
+  return client().auth.signInWithOtp({ email: EMAIL, options: { emailRedirectTo: location.origin } })
 }
 
 // The session's short-lived token, used as the bearer for /api/finance/sync.
