@@ -181,12 +181,45 @@ function schedulePush() {
   // Coalesce rapid toggles: only the latest state goes up.
   pushTimer = setTimeout(async () => {
     try {
-      const at = await pushState(state)
+      const at = await pushState(state, getSyncedAt())
+      if (at?.conflict) { await rebase(); return }
       if (!at) return
       localStorage.setItem(SYNC_KEY, at)
       listeners.forEach((l) => l()) // moves the "last synced" line in Settings
     } catch { /* offline or rejected: local state stays the truth, the next change retries */ }
   }, 1200)
+}
+
+// The row changed under us (nightly mail cron, another phone). Adopt their copy, put this
+// device's money rows back on top so nothing typed here is lost, then push once more.
+// shortcut: the union resurrects a transaction deleted locally in that same window.
+async function rebase() {
+  const remote = await pullState()
+  if (!remote) return
+  const theirs = migrate(remote.data)
+  const mine = state.money || {}
+  const theirsMoney = theirs.money || {}
+  const ids = new Set((theirsMoney.txns || []).map((t) => t.id))
+  const accounts = [...(theirsMoney.accounts || [])]
+  for (const a of mine.accounts || []) if (!accounts.some((x) => x.id === a.id)) accounts.push(a)
+  const merged = {
+    ...theirs,
+    money: {
+      ...theirsMoney,
+      accounts,
+      txns: [...(theirsMoney.txns || []), ...(mine.txns || []).filter((t) => !ids.has(t.id))],
+    },
+  }
+  clearTimeout(pushTimer)
+  adopting = true
+  try { set(merged) } finally { adopting = false }
+  const at = await pushState(merged, remote.updatedAt)
+  if (at && !at.conflict) {
+    localStorage.setItem(SYNC_KEY, at)
+    listeners.forEach((l) => l())
+  } else if (at?.conflict) {
+    localStorage.setItem(SYNC_KEY, remote.updatedAt) // marker moved on: the next edit retries
+  }
 }
 
 // Adopt the server copy unconditionally — used by "Sync from email", where the server has

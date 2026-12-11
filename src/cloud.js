@@ -73,11 +73,21 @@ export async function pullState() {
   return data ? { data: data.data, updatedAt: data.updated_at } : null
 }
 
-// Returns the server's updated_at, which is what the local sync marker stores.
-export async function pushState(state) {
+// Returns the server's updated_at, which is what the local sync marker stores — or
+// { conflict: true } when `expect` no longer matches, meaning someone else (the nightly mail
+// cron, another device) wrote first and overwriting them would drop their work.
+export async function pushState(state, expect = null) {
   if (!configured) return null
   const u = await getUser()
   if (!u) return null
+  if (expect) {
+    const { data, error } = await client().from('state')
+      .update({ data: state, updated_at: new Date().toISOString() })
+      .eq('user_id', u.id).eq('updated_at', expect).select('updated_at')
+    if (error) throw error
+    return data?.length ? data[0].updated_at : { conflict: true }
+  }
+  // No marker yet: this device is creating (or re-claiming) its row.
   const { data, error } = await client()
     .from('state')
     .upsert({ user_id: u.id, data: state, updated_at: new Date().toISOString() })
