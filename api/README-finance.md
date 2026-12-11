@@ -112,16 +112,12 @@ one tap to fix, a wrong amount is not.
 Read one real sample per bank and confirm the exact wording; only then change
 `verified` and implement `parse()`. A parser that guesses writes wrong money.
 
-- **BSI** (`lib/finance/parsers/bsi.js`)
-  - the exact From address (current guess matches `*@bsi.co.id`)
-  - Indonesian debit vs credit wording ("Transaksi Debet"/"Pembayaran" vs credit)
-  - amount format, and whether the amount is split across lines
-  - date source: body vs email header
-- **ShopeePay** (`lib/finance/parsers/shopeepay.js`)
-  - the exact From address (may be `shopee.co.id`, not `shopeepay.co.id`)
-  - "payment" vs "top up / refund" wording, so direction is unambiguous
-  - amount format (`Rp25.000` vs `25.000`)
-  - date source: body vs email header
+Only BCA sends transaction mail to this mailbox; a census of the inbox found no BSI or
+ShopeePay notifications, so those two skeleton parsers were deleted rather than left as dead
+code. BSI and ShopeePay stay as accounts in the app — their balances are entered by hand.
+To add a bank later: write `lib/finance/parsers/<bank>.js`, register it in `parsers/index.js`
+before `generic`, and keep `verified: false` until a real sample confirms every field.
+
 - **generic** (`lib/finance/parsers/generic.js`) — never verify this. An `Rp` match is not
   a transaction; it exists only so unresolvable money emails show up in `skipped`.
 
