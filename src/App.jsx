@@ -25,7 +25,7 @@ export default function App() {
     return onAuthChange(setUser)
   }, [])
   if (user === undefined) return null // reading the stored session, do not flash the login
-  if (!user) return <div className="app"><Login /></div>
+  if (configured && !user) return <div className="app"><Login /></div>
   if (!onboarded) return <div className="app"><Onboarding /></div>
 
   return (
