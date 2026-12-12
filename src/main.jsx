@@ -9,3 +9,8 @@ createRoot(document.getElementById('root')).render(
     <App />
   </HashRouter>,
 )
+
+// Offline shell: the service worker caches the app so it opens without a network.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
+}

@@ -1,0 +1,17 @@
+{
+  "name": "GlowUp",
+  "short_name": "GlowUp",
+  "description": "Daily glow-up tracker: exercise, learning, habits, skincare, nutrition and money.",
+  "start_url": "/#/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fdf9f0",
+  "theme_color": "#fdf9f0",
+  "lang": "en",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
