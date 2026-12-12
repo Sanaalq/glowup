@@ -1506,3 +1506,9 @@ a.card-flat {
 .sync-msg {
   margin:-.4rem 0 .9rem
 }
+
+/* .content carries z-index:1, which traps a sheet's own z-index below the fixed bottom nav:
+   the nav then swallows taps on the sheet's Save row. Lift the layer while a sheet is open. */
+.content:has(.backdrop) {
+  z-index:20
+}
