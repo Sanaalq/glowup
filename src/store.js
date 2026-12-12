@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { configured, pullState, pushState, onAuthChange, getAccessToken } from './cloud.js'
+import { collapseAccounts } from './money.js'
 
 const KEY = 'glowup:v1'
 const SYNC_KEY = 'glowup:syncedAt' // timestamp of the last state we pushed or adopted
@@ -160,7 +161,10 @@ export function lastDays(n, now = new Date()) {
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return migrate(JSON.parse(raw))
+    if (raw) {
+      const s = migrate(JSON.parse(raw))
+      return s.money ? { ...s, money: collapseAccounts(s.money) } : s
+    }
   } catch { /* corrupt or unavailable storage: start fresh */ }
   return initialState()
 }
@@ -204,11 +208,11 @@ async function rebase() {
   for (const a of mine.accounts || []) if (!accounts.some((x) => x.id === a.id)) accounts.push(a)
   const merged = {
     ...theirs,
-    money: {
+    money: collapseAccounts({
       ...theirsMoney,
       accounts,
       txns: [...(theirsMoney.txns || []), ...(mine.txns || []).filter((t) => !ids.has(t.id))],
-    },
+    }),
   }
   clearTimeout(pushTimer)
   adopting = true

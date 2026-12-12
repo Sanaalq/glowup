@@ -49,6 +49,34 @@ export function startFor(acc, state, target) {
   return target - (balance(acc, state) - acc.start)
 }
 
+// Two generations of the seeded accounts (same name, different id) must not coexist: fold
+// them into the first one, sum their opening balances and re-point their transactions at it.
+export function collapseAccounts(money) {
+  const byName = new Map()
+  const alias = new Map()
+  const accounts = []
+  for (const a of money.accounts || []) {
+    const key = String(a.name ?? '').trim().toLowerCase()
+    const keep = byName.get(key)
+    if (!keep) { const copy = { ...a }; byName.set(key, copy); accounts.push(copy); continue }
+    alias.set(a.id, keep.id)
+    keep.start = (keep.start || 0) + (a.start || 0)
+  }
+  if (alias.size === 0) return money
+  const fix = (id) => alias.get(id) || id
+  return {
+    ...money,
+    accounts,
+    txns: (money.txns || []).map((t) => {
+      const accountId = fix(t.accountId)
+      const toAccountId = t.toAccountId && fix(t.toAccountId)
+      return accountId === t.accountId && toAccountId === (t.toAccountId || undefined)
+        ? t
+        : { ...t, accountId, ...(t.toAccountId && { toAccountId }) }
+    }),
+  }
+}
+
 export function monthTotal(state, type, yyyymm) {
   return state.money.txns.filter(t => t.type === type && t.date.startsWith(yyyymm))
     .reduce((s, t) => s + t.amount, 0)

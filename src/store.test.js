@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { todayKey, shiftDays, dayStats, daySummary, migrate, initialState, fmtDay, currentStreak, bestStreak, scheduledOn, getState, resetAll, addTask, toggleTask, updateTask, removeTaskDay } from './store.js'
-import { parseAmount, balance, startFor, monthTotal, monthByCategory, goalProgress as savingsGoalProgress, wishlistReady, wishlistDaysLeft, monthKey, prevMonth, monthReport, budgetStatus, wishlistMonthly } from './money.js'
+import { parseAmount, balance, startFor, collapseAccounts, monthTotal, monthByCategory, goalProgress as savingsGoalProgress, wishlistReady, wishlistDaysLeft, monthKey, prevMonth, monthReport, budgetStatus, wishlistMonthly } from './money.js'
 import { periodRange, goalProgress, manualDone } from './goals.js'
 
 const tasks = [
@@ -454,5 +454,27 @@ describe('startFor', () => {
     const fixed = { ...acc, start: startFor(acc, state, 500000) }
     expect(balance(fixed, state)).toBe(500000)
     expect(state.money.txns).toHaveLength(2)
+  })
+})
+
+describe('collapseAccounts', () => {
+  it('folds two accounts with the same name and re-points their transactions', () => {
+    const money = {
+      accounts: [
+        { id: 'c1', name: 'Cash', start: 0 },
+        { id: 'b1', name: 'BCA', start: 100 },
+        { id: 'c2', name: 'cash', start: 5000 },
+      ],
+      txns: [
+        { id: 't1', type: 'spending', amount: 10, accountId: 'c2', date: '2026-12-01' },
+        { id: 't2', type: 'transfer', amount: 20, accountId: 'b1', toAccountId: 'c2', date: '2026-12-02' },
+      ],
+    }
+    const out = collapseAccounts(money)
+    expect(out.accounts.map((a) => a.name)).toEqual(['Cash', 'BCA'])
+    expect(out.accounts[0].start).toBe(5000)
+    expect(out.txns[0].accountId).toBe('c1')
+    expect(out.txns[1]).toMatchObject({ accountId: 'b1', toAccountId: 'c1' })
+    expect(collapseAccounts(out)).toBe(out) // already collapsed: no-op, same object
   })
 })
