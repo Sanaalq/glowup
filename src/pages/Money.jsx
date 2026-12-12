@@ -124,15 +124,16 @@ export default function Money() {
       </section>
 
       {accounts.length > 0 && (
-        <button className="pill wide add-main" onClick={() => setForm({ type: 'spending', accountId: accounts[0].id, category: SPENDING_CATS[0], note: '', date: todayKey(), amount: '' })}>+ Add transaction</button>
+        <div className="money-actions">
+          <button className="pill" onClick={() => setForm({ type: 'spending', accountId: accounts[0].id, category: SPENDING_CATS[0], note: '', date: todayKey(), amount: '' })}>+ Add transaction</button>
+          {cloudOn && (
+            <button className="pill ghost" disabled={syncing} onClick={syncNow}>
+              {syncing ? 'Checking…' : 'Sync email'}
+            </button>
+          )}
+        </div>
       )}
-
-      {cloudOn && (
-        <button className="pill ghost wide" disabled={syncing} onClick={syncNow}>
-          {syncing ? 'Checking mail…' : 'Sync from email'}
-        </button>
-      )}
-      {syncMsg && <p className="small muted">{syncMsg}</p>}
+      {syncMsg && <p className="small muted sync-msg">{syncMsg}</p>}
 
       <section className="card-flat yellow">
         <h2>This month</h2>
@@ -157,6 +158,7 @@ export default function Money() {
       </section>
 
       <BudgetsSection state={state} budgetForm={budgetForm} setBudgetForm={setBudgetForm} />
+      <MonthlyReportSection state={state} reportMonth={reportMonth} setReportMonth={setReportMonth} />
       <h2 className="list-h">Transactions</h2>
       <div className="chip-row">
         <button className={'chip' + (filter === null ? ' on' : '')} onClick={() => setFilter(null)}>All</button>
@@ -189,9 +191,6 @@ export default function Money() {
           </ul>
         </section>
       ))}
-
-
-      <MonthlyReportSection state={state} reportMonth={reportMonth} setReportMonth={setReportMonth} />
 
       {form && (
         <div className="backdrop" onClick={() => setForm(null)}>

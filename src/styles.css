@@ -1484,3 +1484,25 @@ a.card-flat {
   padding-block:.6rem .2rem;
   z-index:2
 }
+
+/* Money: the two primary actions share one row instead of stacking two full-width pills. */
+.money-actions {
+  display:flex;
+  gap:.5rem;
+  margin:.2rem 0 .9rem
+}
+.money-actions .pill {
+  margin:0;
+  padding:.75rem .95rem;
+  font-size:.95rem;
+  white-space:nowrap
+}
+.money-actions .pill:first-child {
+  flex:1 1 auto
+}
+.money-actions .pill.ghost {
+  flex:0 0 auto
+}
+.sync-msg {
+  margin:-.4rem 0 .9rem
+}
