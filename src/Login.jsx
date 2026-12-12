@@ -61,10 +61,11 @@ export default function Login() {
 
           {sent ? (
             <>
+              <p className="small muted">Sent. Open the link in that email — this page signs you in by itself. The code field is only if the email shows one.</p>
               <label className="field">
-                Code from your email
+                Code
                 <input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)}
-                  autoComplete="one-time-code" autoFocus placeholder="the 8 digits in the email" />
+                  autoComplete="one-time-code" autoFocus placeholder="if the email shows a code" />
               </label>
               <button className="pill wide" disabled={busy || !code.trim()}>Sign in</button>
             </>
