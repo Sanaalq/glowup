@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.glowup.twa",
+      "sha256_cert_fingerprints": [
+        "ad2fccdbc81311027cb3dbec82f4a2c5da0d235297bdb302c12e96c5472931d8"
+      ]
+    }
+  }
+]
