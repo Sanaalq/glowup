@@ -1470,3 +1470,17 @@ a.card-flat {
     transform:none
   }
 }
+
+/* Bottom sheets: a tall form must not push Save under the phone's browser bar, and the
+   action row stays pinned so it can always be tapped. */
+.backdrop > .viewer {
+  max-height:85dvh;
+  padding-bottom:calc(1rem + env(safe-area-inset-bottom))
+}
+.viewer form .row {
+  background:var(--color-paper);
+  position:sticky;
+  bottom:0;
+  padding-block:.6rem .2rem;
+  z-index:2
+}
