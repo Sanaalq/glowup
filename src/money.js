@@ -43,6 +43,12 @@ export function balance(acc, state) {
   }, 0)
 }
 
+// The start value that makes an account read exactly `target` with its existing transactions —
+// editing a balance corrects the number, it does not rewrite history.
+export function startFor(acc, state, target) {
+  return target - (balance(acc, state) - acc.start)
+}
+
 export function monthTotal(state, type, yyyymm) {
   return state.money.txns.filter(t => t.type === type && t.date.startsWith(yyyymm))
     .reduce((s, t) => s + t.amount, 0)

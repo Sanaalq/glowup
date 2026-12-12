@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore, update, todayKey, syncTransactions } from '../store.js'
 import { configured as cloudOn } from '../cloud.js'
-import { parseAmount, fmtRp, balance, monthTotal, monthByCategory, monthKey, prevMonth, monthReport, budgetStatus } from '../money.js'
+import { parseAmount, fmtRp, balance, startFor, monthTotal, monthByCategory, monthKey, prevMonth, monthReport, budgetStatus } from '../money.js'
 import Icon from '../Icon.jsx'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
@@ -15,6 +15,7 @@ export default function Money() {
   const [form, setForm] = useState(null)
   const [filter, setFilter] = useState(null)
   const [budgetForm, setBudgetForm] = useState(null)
+  const [accForm, setAccForm] = useState(null)
   const [reportMonth, setReportMonth] = useState(monthKey(new Date()))
   const [syncing, setSyncing] = useState(false)
   const [syncMsg, setSyncMsg] = useState('')
@@ -62,19 +63,25 @@ export default function Money() {
     update(s => ({ ...s, money: { ...s.money, txns: s.money.txns.filter(t => t.id !== id) } }))
   }
 
-  const addAcc = () => {
-    const name = prompt('Account name:')
-    if (!name || !name.trim()) return
-    update(s => ({ ...s, money: { ...s.money, accounts: [...s.money.accounts, { id: uid(), name: name.trim(), start: 0 }] } }))
-  }
+  const addAcc = () => setAccForm({ id: null, name: '', balance: '' })
+  const editAcc = (acc) => setAccForm({ id: acc.id, name: acc.name, balance: String(balance(acc, state)) })
 
-  const editAcc = (acc) => {
-    const name = prompt('Account name:', acc.name)
-    if (!name || !name.trim()) return
-    const startStr = prompt('Starting balance (Rp):', String(acc.start))
-    const start = parseAmount(startStr === '' ? '0' : startStr)
-    if (isNaN(start)) return
-    update(s => ({ ...s, money: { ...s.money, accounts: s.money.accounts.map(a => a.id === acc.id ? { ...a, name: name.trim(), start } : a) } }))
+  const saveAcc = (e) => {
+    e.preventDefault()
+    const name = accForm.name.trim()
+    if (!name) return alert('Give the account a name')
+    const typed = parseAmount(accForm.balance === '' ? '0' : accForm.balance)
+    if (isNaN(typed)) return alert('Balance must be a number')
+    update(s => ({
+      ...s,
+      money: {
+        ...s.money,
+        accounts: accForm.id
+          ? s.money.accounts.map(a => a.id === accForm.id ? { ...a, name, start: startFor(a, s, typed) } : a)
+          : [...s.money.accounts, { id: uid(), name, start: typed }],
+      },
+    }))
+    setAccForm(null)
   }
 
   const delAcc = (acc) => {
@@ -240,6 +247,33 @@ export default function Money() {
               </label>
               <div className="row">
                 <button type="button" className="pill ghost" onClick={() => setForm(null)}>Cancel</button>
+                <button className="pill">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {accForm && (
+        <div className="backdrop" onClick={() => setAccForm(null)}>
+          <div className="viewer pad" onClick={e => e.stopPropagation()}>
+            <h2>{accForm.id ? 'Edit account' : 'New account'}</h2>
+            <form onSubmit={saveAcc} className="stack">
+              <label className="field">
+                Name
+                <input value={accForm.name} onChange={e => setAccForm({ ...accForm, name: e.target.value })}
+                  placeholder="Cash, BCA, GoPay…" />
+              </label>
+              <label className="field">
+                {accForm.id ? 'Balance you have right now (Rp)' : 'Starting balance (Rp)'}
+                <input value={accForm.balance} onChange={e => setAccForm({ ...accForm, balance: e.target.value })}
+                  placeholder="e.g. 150rb, 1.3jt" inputMode="text" />
+              </label>
+              {accForm.id && (
+                <p className="small muted">This sets the balance to what you type. Past transactions stay where they are.</p>
+              )}
+              <div className="row">
+                <button type="button" className="pill ghost" onClick={() => setAccForm(null)}>Cancel</button>
                 <button className="pill">Save</button>
               </div>
             </form>

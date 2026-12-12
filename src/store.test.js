@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { todayKey, shiftDays, dayStats, daySummary, migrate, initialState, fmtDay, currentStreak, bestStreak, scheduledOn, getState, resetAll, addTask, toggleTask, updateTask, removeTaskDay } from './store.js'
-import { parseAmount, balance, monthTotal, monthByCategory, goalProgress as savingsGoalProgress, wishlistReady, wishlistDaysLeft, monthKey, prevMonth, monthReport, budgetStatus, wishlistMonthly } from './money.js'
+import { parseAmount, balance, startFor, monthTotal, monthByCategory, goalProgress as savingsGoalProgress, wishlistReady, wishlistDaysLeft, monthKey, prevMonth, monthReport, budgetStatus, wishlistMonthly } from './money.js'
 import { periodRange, goalProgress, manualDone } from './goals.js'
 
 const tasks = [
@@ -440,5 +440,19 @@ describe('monthsUntil + fmtRp', () => {
     const { fmtRp } = await import('./money.js')
     expect(fmtRp(-50000)).toBe('-Rp 50.000')
     expect(fmtRp(1300000)).toBe('Rp 1.300.000')
+  })
+})
+
+describe('startFor', () => {
+  it('makes the balance read exactly the typed number, keeping history', async () => {
+    const acc = { id: 'cash', name: 'Cash', start: 200000 }
+    const state = { money: { accounts: [acc], txns: [
+      { id: '1', type: 'spending', amount: 50000, accountId: 'cash', date: '2026-11-01' },
+      { id: '2', type: 'income', amount: 10000, accountId: 'cash', date: '2026-11-02' },
+    ] } }
+    expect(balance(acc, state)).toBe(160000)
+    const fixed = { ...acc, start: startFor(acc, state, 500000) }
+    expect(balance(fixed, state)).toBe(500000)
+    expect(state.money.txns).toHaveLength(2)
   })
 })
